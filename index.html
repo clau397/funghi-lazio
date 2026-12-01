@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Funghi del Lazio - Atlante di Campo & Meteo Reale</title>
+    <script src="https://tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com" />
+    <script src="https://unpkg.com"></script>
+    <style>
+        body {
+            background-color: #F4F6F0;
+            color: #1C2B1E;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        .card-surface {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E7DC;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .zone-label {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            color: #1A291C;
+            font-weight: 800;
+            font-size: 11px;
+            text-shadow: 0 0 4px #FFFFFF, 0 0 4px #FFFFFF, 0 0 6px #FFFFFF;
+            text-align: center;
+            line-height: 1.1;
+        }
+        .zone-sublabel {
+            font-weight: 600;
+            font-size: 10px;
+            color: #2E4030;
+        }
+    </style>
+</head>
+<body class="max-w-md mx-auto pb-12 px-4 pt-6">
+
+    <!-- Intestazione -->
+    <header class="mb-6">
+        <p class="text-xs font-semibold tracking-wider text-[#5A6B5C] uppercase mb-2">
+            ATLANTE DI CAMPO • REGIONE LAZIO • METEO LIVE: <span id="last-update">CARICAMENTO...</span>
+        </p>
+        <h1 class="text-4xl font-extrabold tracking-tight text-[#1A291C] mb-3">
+            Funghi del Lazio
+        </h1>
+        <p class="text-[15px] leading-relaxed text-[#3E4E40]">
+            Dove e quando cercare <strong class="font-semibold text-[#1A291C]">i commestibili, gli allucinogeni e l'Amanita muscaria</strong>. 
+            Sulla mappa ci sono le <strong class="font-semibold text-[#1A291C]">zone vocate</strong>: cerca un fungo o scegli dove andare, poi il giorno. Le zone si colorano in base alla probabilità reale calcolata da pioggia e temperature di Open-Meteo.
+        </p>
+    </header>
+
+    <!-- Selettore Modalità -->
+    <div class="bg-[#E6EAE0] p-1.5 rounded-2xl grid grid-cols-2 gap-1.5 mb-5">
+        <button id="tab-fungo" onclick="setMode('fungo')" class="py-3.5 px-3 rounded-xl font-bold text-[15px] bg-white text-[#1A291C] shadow-sm transition-all">
+            Cerco un fungo
+        </button>
+        <button id="tab-luogo" onclick="setMode('luogo')" class="py-3.5 px-3 rounded-xl font-bold text-[15px] text-[#5A6B5C] hover:text-[#1A291C] transition-all">
+            Scelgo dove andare
+        </button>
+    </div>
+
+    <!-- Sezione Ricerca e Filtri -->
+    <section id="section-ricerca" class="mb-6">
+        <label class="block text-sm font-medium text-[#3E4E40] mb-1.5">Scrivi il nome del fungo</label>
+        <input type="text" id="search-input" onkeyup="renderFungi()" placeholder="es. porcino, cardoncello, muscaria..." 
+               class="w-full p-3.5 rounded-xl bg-white border border-[#D5DDD0] text-[#1A291C] placeholder-[#8C9B8E] focus:outline-none focus:border-[#243B27] mb-2.5">
+        
+        <p class="text-xs text-[#5A6B5C] mb-4">
+            ...oppure toccalo nell'elenco. La mappa calcola in quali zone dovrebbe uscire.
+        </p>
+
+        <!-- Pillole Categoria -->
+        <div class="flex flex-wrap gap-2 mb-4" id="category-pills">
+            <button onclick="setCategory('Commestibili')" class="cat-btn active px-3.5 py-1.5 rounded-full text-sm font-semibold bg-[#213624] text-white">Commestibili</button>
+            <button onclick="setCategory('Allucinogeni')" class="cat-btn px-3.5 py-1.5 rounded-full text-sm font-semibold bg-white text-[#3E4E40] border border-[#D5DDD0]">Allucinogeni</button>
+            <button onclick="setCategory('Muscaria')" class="cat-btn px-3.5 py-1.5 rounded-full text-sm font-semibold bg-white text-[#3E4E40] border border-[#D5DDD0]">Muscaria e pantherina</button>
+            <button onclick="setCategory('Sosia')" class="cat-btn px-3.5 py-1.5 rounded-full text-sm font-semibold bg-white text-[#3E4E40] border border-[#D5DDD0]">Sosia mortali</button>
+        </div>
+
+        <!-- Griglia Specie -->
+        <div id="fungi-grid" class="grid grid-cols-2 gap-2.5 mb-3"></div>
+
+        <button id="toggle-out-season" onclick="toggleOutSeason()" class="w-full py-2.5 px-4 rounded-xl border border-dashed border-[#B8C4B4] text-xs font-medium text-[#5A6B5C] hover:bg-white/60 transition">
+            Mostra anche i fuori stagione
+        </button>
+    </section>
+
+    <!-- Selettore Giorno -->
+    <section class="card-surface rounded-2xl p-4 mb-5 shadow-sm">
+        <h2 class="text-xl font-bold text-[#1A291C] mb-3">Quando vuoi andare?</h2>
+        <div id="days-container" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            <div class="text-xs text-[#5A6B5C] py-4">Scaricamento previsioni Open-Meteo...</div>
+        </div>
+    </section>
+
+    <!-- Mappa Interattiva -->
+    <section class="card-surface rounded-2xl overflow-hidden shadow-sm mb-5">
+        <div class="bg-white/95 backdrop-blur px-4 py-3 border-b border-[#E2E7DC] flex items-center justify-between">
+            <button onclick="changeDay(-1)" class="p-2 text-[#3E4E40] hover:bg-[#F4F6F0] rounded-lg font-bold">&lt;</button>
+            <div class="text-center">
+                <div id="map-day-label" class="text-[10px] font-bold uppercase tracking-wider text-[#5A6B5C]">OGGI</div>
+                <div id="map-date-title" class="text-xl font-extrabold text-[#1A291C]">--</div>
+                <div id="map-species-count" class="text-xs font-medium text-[#3E4E40]">Calcolo in corso...</div>
+            </div>
+            <button onclick="changeDay(1)" class="p-2 text-[#3E4E40] hover:bg-[#F4F6F0] rounded-lg font-bold">&gt;</button>
+        </div>
+
+        <div id="map" class="h-80 w-full z-0"></div>
+
+        <!-- Legenda -->
+        <div class="p-3.5 bg-white border-t border-[#E2E7DC]">
+            <p class="text-xs text-[#3E4E40] mb-2">
+                <strong class="text-[#1A291C]">Cerchio</strong> = zona. Il colore è la previsione reale del giorno:
+            </p>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                <span class="px-2.5 py-1 rounded bg-[#2E7D32] text-white">BUONE</span>
+                <span class="px-2.5 py-1 rounded bg-[#D97706] text-white">POSSIBILI</span>
+                <span class="px-2.5 py-1 rounded bg-[#9CA3AF] text-white">SCARSE</span>
+                <span class="text-[#5A6B5C] font-normal ml-1">senza colore: improbabili</span>
+            </div>
+        </div>
+    </section>
+
+    <footer class="bg-[#E8ECE2] rounded-xl p-3.5 text-xs text-[#4A594C] leading-relaxed">
+        Dati meteo reali forniti in tempo reale da <strong>Open-Meteo API</strong> (pioggia cumulata ultimi 15 giorni + temperature giornaliere per ogni area del Lazio). Uso esclusivamente informativo e didattico.
+    </footer>
+
+    <script>
+        // 1. DATABASE SPECIE CON PARAMETRI ECOLOGICI REALI (Temp min/max ideale, Pioggia min 15gg in mm, mesi attivi)
+        const currentMonth = new Date().getMonth() + 1; // 1-12
+        const FUNGI_DB = [
+            { id: 'cardoncello', name: 'Cardoncello (ferlengo)', cat: 'Commestibili', minT: 4, maxT: 18, minRain: 15, months:, icon: '🍄' },
+            { id: 'orecchione', name: 'Orecchione', cat: 'Commestibili', minT: 2, maxT: 16, minRain: 12, months:, icon: '🍄' },
+            { id: 'sanguinello', name: 'Sanguinello', cat: 'Commestibili', minT: 6, maxT: 19, minRain: 20, months:, icon: '🍄' },
+            { id: 'agarico', name: 'Agarico violetto', cat: 'Commestibili', minT: 4, maxT: 17, minRain: 15, months:, icon: '🍄' },
+            { id: 'finferlo', name: 'Finferlo / Galletto', cat: 'Commestibili', minT: 8, maxT: 22, minRain: 25, months:, icon: '🌼' },
+            { id: 'porcino', name: 'Porcino nero (Aereus)', cat: 'Commestibili', minT: 11, maxT: 25, minRain: 30, months:, icon: '🤎' },
+            { id: 'psilocybe', name: 'Psilocybe semilanceata', cat: 'Allucinogeni', minT: 4, maxT: 15, minRain: 20, months:, icon: '🌿' },
+            { id: 'muscaria', name: 'Amanita muscaria', cat: 'Muscaria', minT: 5, maxT: 18, minRain: 25, months:, icon: '🔴' },
+            { id: 'pantherina', name: 'Amanita pantherina', cat: 'Muscaria', minT: 8, maxT: 21, minRain: 25, months:, icon: '🟤' },
+            { id: 'falloide', name: 'Amanita phalloides', cat: 'Sosia', minT: 9, maxT: 23, minRain: 20, months:, icon: '☠️' }
+        ];
+
+        // 2. ZONE VOCATE DEL LAZIO CON COORDINATE REALI
+        const ZONES = [
+            { id: 'vico', name: 'Lago di Vico', lat: 42.32, lng: 12.17, radius: 6500, weather: null },
+            { id: 'tolfa', name: 'Monti della Tolfa', lat: 42.15, lng: 11.93, radius: 8500, weather: null },
+            { id: 'lucretili', name: 'Monti Lucretili e Sabini', lat: 42.06, lng: 12.83, radius: 8500, weather: null },
+            { id: 'roma', name: 'Parchi urbani di Roma', lat: 41.89, lng: 12.48, radius: 6000, weather: null },
+            { id: 'simbruini', name: 'Monti Simbruini', lat: 41.93, lng: 13.15, radius: 9500, weather: null },
+            { id: 'castelli', name: 'Castelli Romani', lat: 41.74, lng: 12.71, radius: 7500, weather: null },
+            { id: 'litorale', name: 'Pinete litorale romano', lat: 41.68, lng: 12.42, radius: 6500, weather: null },
+            { id: 'ernici', name: 'Monti Ernici', lat: 41.78, lng: 13.38, radius: 8500, weather: null }
+        ];
+
+        let currentCategory = 'Commestibili';
+        let showOutSeason = false;
+        let selectedFungo = null;
+        let selectedDayIdx = 0;
